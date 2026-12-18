@@ -1,0 +1,21 @@
+# Novastar ISC Quote API proxy — Cloudflare Worker
+# No secrets in this file. ISC_API_KEY is set with:
+#   npx wrangler secret put ISC_API_KEY
+name = "novastar-isc-quote"
+main = "index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+ISC_KEY_ID = "agency_website"
+# Start on staging. Flip to "production" only after a staging test lead
+# shows up correctly in ISC, then redeploy (see README.md).
+ISC_ENV = "staging"
+
+# Custom domain for the quote form endpoint (https://quote.novastaria.com/).
+# Requires novastaria.com to be a zone on the same Cloudflare account.
+# Uncomment after the first deploy, or attach the domain in the dashboard:
+# Workers & Pages > novastar-isc-quote > Settings > Domains & Routes.
+# [[routes]]
+# pattern = "quote.novastaria.com"
+# custom_domain = true

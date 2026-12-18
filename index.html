@@ -132,7 +132,10 @@
 
             <div class="row">
               <!-- <form action="//kienpham.us7.list-manage.com/subscribe/post?u=ba6ac823dffd09d328b8f6fc2&amp;id=2e75231527" method="post" id="mc-embedded-subscribe-form" name="mc-embedded-subscribe-form" class="form-horizontal" target="_blank" novalidate> -->
-              <form action="https://formspree.io/nnguyen@novastaria.com" method="POST" class="form-horizontal" name="free_quote_form">
+              <!-- Primary path: JS submits to the ISC Quote API Worker (see
+                   worker/README.md). Formspree action below is the fallback
+                   if the Worker request fails, so a lead is never lost. -->
+              <form action="https://formspree.io/nnguyen@novastaria.com" method="POST" class="form-horizontal" name="free_quote_form" id="free-quote-form">
                 <input type="hidden" name="_cc" value="shop@kienpham.com" />
                 <input type="hidden" name="_subject" value="Novastar Website Quote Request" />
                 <input name="_gotcha" type="text" class="hidden"/>
@@ -168,6 +171,20 @@
                 </div>
 
                 <div class="form-group">
+                  <label for="mce-COMPANY" class="col-sm-2 control-label">Company Name</label>
+                  <div class="col-sm-10">
+                    <input type="text" value="" name="COMPANY_NAME" class="required form-control" id="mce-COMPANY" required>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label for="mce-GROSS-RECEIPTS" class="col-sm-2 control-label">Gross Receipts ($)</label>
+                  <div class="col-sm-10">
+                    <input type="number" value="" name="GROSS_RECEIPTS" class="required form-control" id="mce-GROSS-RECEIPTS" min="0" step="any" required>
+                  </div>
+                </div>
+
+                <div class="form-group">
                   <label for="mce-PHONE" class="col-sm-2 control-label">Request</label>
                   <div class="col-sm-10">
 
@@ -198,11 +215,81 @@
                   </div>
                 </div>
 
-                <button type="submit" class="btn form-button-submit button">
+                <div id="quote-form-status" role="status" aria-live="polite"></div>
+
+                <button type="submit" class="btn form-button-submit button" id="quote-form-submit">
                   <span class="icon fa-check"></span> Request Free Quote
                 </button>
 
               </form>
+              <script>
+                // ISC Quote API integration — see worker/README.md.
+                // WORKER_URL: Cloudflare Worker that holds the ISC API key
+                // server-side and signs requests. Update if the Worker is
+                // deployed on a different domain (e.g. *.workers.dev).
+                var WORKER_URL = "https://quote.novastaria.com/";
+
+                (function () {
+                  var form = document.getElementById("free-quote-form");
+                  var status = document.getElementById("quote-form-status");
+                  var submitButton = document.getElementById("quote-form-submit");
+                  if (!form) return;
+
+                  function setStatus(message, isError) {
+                    status.textContent = message;
+                    status.style.color = isError ? "#b00020" : "#1b7a43";
+                    status.style.margin = "0 0 1em 0";
+                  }
+
+                  form.addEventListener("submit", function (event) {
+                    event.preventDefault();
+
+                    var requestTypes = [];
+                    var boxes = form.querySelectorAll('input[name="REQUEST"]:checked');
+                    for (var i = 0; i < boxes.length; i++) requestTypes.push(boxes[i].value);
+
+                    var payload = {
+                      name: form.NAME.value.trim(),
+                      email: form.EMAIL.value.trim(),
+                      zip: form.ZIP.value.trim(),
+                      phone: form.PHONE.value.trim(),
+                      company_name: form.COMPANY_NAME.value.trim(),
+                      gross_receipts: form.GROSS_RECEIPTS.value.trim(),
+                      request_types: requestTypes,
+                      note: form.NOTE.value.trim(),
+                      _gotcha: form._gotcha.value
+                    };
+
+                    submitButton.disabled = true;
+                    setStatus("Sending your quote request…", false);
+
+                    fetch(WORKER_URL, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify(payload)
+                    })
+                      .then(function (response) {
+                        return response.json().catch(function () { return {}; }).then(function (result) {
+                          if (response.ok && result.ok) {
+                            form.reset();
+                            setStatus(result.message || "Thank you. Your quote request has been received.", false);
+                          } else if (response.status === 422 && result.errors) {
+                            setStatus("Please check: " + result.errors.join("; "), true);
+                          } else {
+                            throw new Error("Worker request failed: " + response.status);
+                          }
+                        });
+                      })
+                      .catch(function () {
+                        // Fallback: submit the original Formspree form so
+                        // the lead is not lost if the Worker is down.
+                        setStatus("Sending your quote request…", false);
+                        form.submit();
+                      })
+                      .then(function () { submitButton.disabled = false; });
+                  });
+                })();
+              </script>
             </div>
             <br /><br /><br />
 
